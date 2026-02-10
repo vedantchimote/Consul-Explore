@@ -1,0 +1,35 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+product:
+  service:
+    url: http://localhost:9001
+
+order:
+  service:
+    url: http://localhost:9002
+
+jaeger:
+  service-name: api-gateway
+  sampler-type: const
+  sampler-param: 1
+  agent-host: jaeger
+  agent-port: 6831
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.consulconnect: INFO
+    org.springframework: INFO
