@@ -1,0 +1,24 @@
+# Build artifacts
+target/
+build/
+*.jar
+*.war
+*.class
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Docker volumes
+consul-data/
+prometheus-data/
+grafana-data/
+
+# Logs
+*.log
+
+# Environment files
+.env
+.env.local
