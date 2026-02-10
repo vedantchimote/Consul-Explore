@@ -1,0 +1,276 @@
+version: '3.8'
+
+networks:
+  consul-mesh:
+    driver: bridge
+
+volumes:
+  consul-data:
+  prometheus-data:
+  grafana-data:
+
+services:
+  # Consul Server - Service Registry and Connect CA
+  consul-server:
+    image: consul:1.17
+    container_name: consul-server
+    command: agent -server -ui -bootstrap-expect=1 -client=0.0.0.0
+    environment:
+      - CONSUL_BIND_INTERFACE=eth0
+    ports:
+      - "8500:8500"  # HTTP API and UI
+      - "8600:8600/udp"  # DNS
+      - "8502:8502"  # gRPC
+    volumes:
+      - consul-data:/consul/data
+      - ./config/consul:/consul/config
+    networks:
+      - consul-mesh
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Prometheus - Metrics Collection
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+
+  # Jaeger - Distributed Tracing
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: jaeger
+    environment:
+      - COLLECTOR_ZIPKIN_HOST_PORT=:9411
+    ports:
+      - "5775:5775/udp"  # Zipkin compact
+      - "6831:6831/udp"  # Jaeger compact
+      - "6832:6832/udp"  # Jaeger binary
+      - "5778:5778"      # Serve configs
+      - "16686:16686"    # UI
+      - "14268:14268"    # Collector HTTP
+      - "14250:14250"    # Collector gRPC
+      - "9411:9411"      # Zipkin
+    networks:
+      - consul-mesh
+
+  # Grafana - Visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - consul-mesh
+    depends_on:
+      - prometheus
+      - jaeger
+
+  # Inventory Service
+  inventory-service:
+    build:
+      context: ./services/inventory-service
+      dockerfile: Dockerfile
+    container_name: inventory-service
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8083/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  # Inventory Service Sidecar Proxy
+  inventory-sidecar:
+    image: consul:1.17
+    container_name: inventory-sidecar
+    command: >
+      consul connect envoy -sidecar-for inventory-service-1
+      -admin-bind 0.0.0.0:19000
+    environment:
+      - CONSUL_HTTP_ADDR=consul-server:8500
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - inventory-service
+    ports:
+      - "9102:9102"  # Prometheus metrics
+
+  # Product Service
+  product-service:
+    build:
+      context: ./services/product-service
+      dockerfile: Dockerfile
+    container_name: product-service
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - inventory-service
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8081/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # Product Service Sidecar Proxy
+  product-sidecar:
+    image: consul:1.17
+    container_name: product-sidecar
+    command: >
+      consul connect envoy -sidecar-for product-service-1
+      -admin-bind 0.0.0.0:19001
+    environment:
+      - CONSUL_HTTP_ADDR=consul-server:8500
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - product-service
+    ports:
+      - "9103:9102"  # Prometheus metrics
+
+  # Product Service v2 (for canary deployments)
+  product-service-v2:
+    build:
+      context: ./services/product-service
+      dockerfile: Dockerfile
+    container_name: product-service-v2
+    environment:
+      - SERVICE_VERSION=v2
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - inventory-service
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8081/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # Product Service v2 Sidecar Proxy
+  product-v2-sidecar:
+    image: consul:1.17
+    container_name: product-v2-sidecar
+    command: >
+      consul connect envoy -sidecar-for product-service-v2
+      -admin-bind 0.0.0.0:19004
+    environment:
+      - CONSUL_HTTP_ADDR=consul-server:8500
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - product-service-v2
+    ports:
+      - "9106:9102"  # Prometheus metrics
+
+  # Order Service
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    container_name: order-service
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - inventory-service
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8082/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # Order Service Sidecar Proxy
+  order-sidecar:
+    image: consul:1.17
+    container_name: order-sidecar
+    command: >
+      consul connect envoy -sidecar-for order-service-1
+      -admin-bind 0.0.0.0:19002
+    environment:
+      - CONSUL_HTTP_ADDR=consul-server:8500
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - order-service
+    ports:
+      - "9104:9102"  # Prometheus metrics
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - product-service
+      - order-service
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # API Gateway Sidecar Proxy
+  api-gateway-sidecar:
+    image: consul:1.17
+    container_name: api-gateway-sidecar
+    command: >
+      consul connect envoy -sidecar-for api-gateway-1
+      -admin-bind 0.0.0.0:19003
+    environment:
+      - CONSUL_HTTP_ADDR=consul-server:8500
+    networks:
+      - consul-mesh
+    depends_on:
+      - consul-server
+      - api-gateway
+    ports:
+      - "9105:9102"  # Prometheus metrics
