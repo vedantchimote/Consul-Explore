@@ -1,0 +1,10 @@
+{
+  "SourceName": "order-service",
+  "DestinationName": "inventory-service",
+  "Action": "allow",
+  "Description": "Allow Order Service to reserve/release inventory",
+  "Meta": {
+    "created_by": "consul-connect-demo",
+    "purpose": "Enable inventory reservation for orders"
+  }
+}

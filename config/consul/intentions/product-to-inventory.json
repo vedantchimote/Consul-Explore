@@ -1,0 +1,10 @@
+{
+  "SourceName": "product-service",
+  "DestinationName": "inventory-service",
+  "Action": "allow",
+  "Description": "Allow Product Service to query Inventory Service",
+  "Meta": {
+    "created_by": "consul-connect-demo",
+    "purpose": "Enable stock level queries for products"
+  }
+}

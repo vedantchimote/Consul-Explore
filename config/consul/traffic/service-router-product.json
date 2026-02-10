@@ -1,0 +1,33 @@
+{
+  "Kind": "service-router",
+  "Name": "product-service",
+  "Routes": [
+    {
+      "Match": {
+        "HTTP": {
+          "Header": [
+            {
+              "Name": "X-Version",
+              "Exact": "v2"
+            }
+          ]
+        }
+      },
+      "Destination": {
+        "Service": "product-service",
+        "ServiceSubset": "v2"
+      }
+    },
+    {
+      "Match": {
+        "HTTP": {
+          "PathPrefix": "/products"
+        }
+      },
+      "Destination": {
+        "Service": "product-service",
+        "ServiceSubset": "v1"
+      }
+    }
+  ]
+}

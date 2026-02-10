@@ -1,0 +1,10 @@
+{
+  "SourceName": "api-gateway",
+  "DestinationName": "order-service",
+  "Action": "allow",
+  "Description": "Allow API Gateway to communicate with Order Service",
+  "Meta": {
+    "created_by": "consul-connect-demo",
+    "purpose": "Enable order operations from gateway"
+  }
+}

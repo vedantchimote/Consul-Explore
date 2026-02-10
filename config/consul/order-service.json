@@ -1,0 +1,38 @@
+{
+  "service": {
+    "name": "order-service",
+    "id": "order-service-1",
+    "port": 8082,
+    "tags": ["v1", "order", "backend"],
+    "meta": {
+      "version": "1.0.0",
+      "environment": "development"
+    },
+    "connect": {
+      "sidecar_service": {
+        "port": 21002,
+        "proxy": {
+          "upstreams": [
+            {
+              "destination_name": "inventory-service",
+              "local_bind_port": 9004
+            }
+          ],
+          "config": {
+            "envoy_prometheus_bind_addr": "0.0.0.0:9102"
+          }
+        }
+      }
+    },
+    "checks": [
+      {
+        "id": "order-health",
+        "name": "Order Service Health Check",
+        "http": "http://order-service:8082/health",
+        "interval": "10s",
+        "timeout": "2s",
+        "deregister_critical_service_after": "30s"
+      }
+    ]
+  }
+}

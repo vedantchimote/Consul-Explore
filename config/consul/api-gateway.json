@@ -1,0 +1,42 @@
+{
+  "service": {
+    "name": "api-gateway",
+    "id": "api-gateway-1",
+    "port": 8080,
+    "tags": ["v1", "gateway", "frontend"],
+    "meta": {
+      "version": "1.0.0",
+      "environment": "development"
+    },
+    "connect": {
+      "sidecar_service": {
+        "port": 21003,
+        "proxy": {
+          "upstreams": [
+            {
+              "destination_name": "product-service",
+              "local_bind_port": 9001
+            },
+            {
+              "destination_name": "order-service",
+              "local_bind_port": 9002
+            }
+          ],
+          "config": {
+            "envoy_prometheus_bind_addr": "0.0.0.0:9102"
+          }
+        }
+      }
+    },
+    "checks": [
+      {
+        "id": "api-gateway-health",
+        "name": "API Gateway Health Check",
+        "http": "http://api-gateway:8080/health",
+        "interval": "10s",
+        "timeout": "2s",
+        "deregister_critical_service_after": "30s"
+      }
+    ]
+  }
+}

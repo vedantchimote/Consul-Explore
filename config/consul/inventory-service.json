@@ -1,0 +1,32 @@
+{
+  "service": {
+    "name": "inventory-service",
+    "id": "inventory-service-1",
+    "port": 8083,
+    "tags": ["v1", "inventory", "backend"],
+    "meta": {
+      "version": "1.0.0",
+      "environment": "development"
+    },
+    "connect": {
+      "sidecar_service": {
+        "port": 21000,
+        "proxy": {
+          "config": {
+            "envoy_prometheus_bind_addr": "0.0.0.0:9102"
+          }
+        }
+      }
+    },
+    "checks": [
+      {
+        "id": "inventory-health",
+        "name": "Inventory Service Health Check",
+        "http": "http://inventory-service:8083/health",
+        "interval": "10s",
+        "timeout": "2s",
+        "deregister_critical_service_after": "30s"
+      }
+    ]
+  }
+}

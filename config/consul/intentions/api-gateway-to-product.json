@@ -1,0 +1,10 @@
+{
+  "SourceName": "api-gateway",
+  "DestinationName": "product-service",
+  "Action": "allow",
+  "Description": "Allow API Gateway to communicate with Product Service",
+  "Meta": {
+    "created_by": "consul-connect-demo",
+    "purpose": "Enable product catalog queries from gateway"
+  }
+}

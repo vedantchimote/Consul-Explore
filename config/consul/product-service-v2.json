@@ -1,0 +1,39 @@
+{
+  "service": {
+    "name": "product-service",
+    "id": "product-service-v2",
+    "port": 8081,
+    "tags": ["v2", "product", "backend", "canary"],
+    "meta": {
+      "version": "2.0.0",
+      "environment": "development",
+      "variant": "v2"
+    },
+    "connect": {
+      "sidecar_service": {
+        "port": 21004,
+        "proxy": {
+          "upstreams": [
+            {
+              "destination_name": "inventory-service",
+              "local_bind_port": 9003
+            }
+          ],
+          "config": {
+            "envoy_prometheus_bind_addr": "0.0.0.0:9102"
+          }
+        }
+      }
+    },
+    "checks": [
+      {
+        "id": "product-v2-health",
+        "name": "Product Service v2 Health Check",
+        "http": "http://product-service-v2:8081/health",
+        "interval": "10s",
+        "timeout": "2s",
+        "deregister_critical_service_after": "30s"
+      }
+    ]
+  }
+}

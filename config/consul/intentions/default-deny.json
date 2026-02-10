@@ -1,0 +1,10 @@
+{
+  "SourceName": "*",
+  "DestinationName": "*",
+  "Action": "deny",
+  "Description": "Default deny-all policy for zero-trust security",
+  "Meta": {
+    "created_by": "consul-connect-demo",
+    "purpose": "Enforce zero-trust - only explicitly allowed connections permitted"
+  }
+}
