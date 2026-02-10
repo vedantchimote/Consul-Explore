@@ -1,0 +1,93 @@
+groups:
+  - name: service_mesh_alerts
+    interval: 30s
+    rules:
+      # High Error Rate Alert
+      - alert: HighErrorRate
+        expr: rate(envoy_http_downstream_rq_xx{envoy_response_code_class="5"}[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate detected for {{ $labels.service }}"
+          description: "Service {{ $labels.service }} has error rate above 5% (current: {{ $value }})"
+
+      # High Latency Alert
+      - alert: HighLatency
+        expr: histogram_quantile(0.95, rate(envoy_http_downstream_rq_time_bucket[5m])) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High latency detected for {{ $labels.service }}"
+          description: "Service {{ $labels.service }} P95 latency is above 1000ms (current: {{ $value }}ms)"
+
+      # Service Down Alert
+      - alert: ServiceDown
+        expr: up{job="services"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.instance }} is down"
+          description: "Service {{ $labels.instance }} has been down for more than 1 minute"
+
+      # High Connection Count
+      - alert: HighConnectionCount
+        expr: envoy_http_downstream_cx_active > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High connection count for {{ $labels.service }}"
+          description: "Service {{ $labels.service }} has more than 100 active connections (current: {{ $value }})"
+
+      # Consul Server Down
+      - alert: ConsulServerDown
+        expr: up{job="consul"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Consul server is down"
+          description: "Consul server has been unreachable for 30 seconds"
+
+      # Certificate Expiration Warning
+      - alert: CertificateExpiringSoon
+        expr: (envoy_server_days_until_first_cert_expiring < 7)
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Certificate expiring soon for {{ $labels.service }}"
+          description: "Certificate for {{ $labels.service }} expires in {{ $value }} days"
+
+      # Request Rate Spike
+      - alert: RequestRateSpike
+        expr: rate(envoy_http_downstream_rq_total[5m]) > 2 * rate(envoy_http_downstream_rq_total[1h])
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "Request rate spike detected for {{ $labels.service }}"
+          description: "Request rate is 2x higher than normal for {{ $labels.service }}"
+
+      # Memory Usage High
+      - alert: HighMemoryUsage
+        expr: container_memory_usage_bytes / container_spec_memory_limit_bytes > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage for {{ $labels.container_label_com_docker_compose_service }}"
+          description: "Memory usage is above 90% (current: {{ $value | humanizePercentage }})"
+
+      # Upstream Connection Failures
+      - alert: UpstreamConnectionFailures
+        expr: rate(envoy_cluster_upstream_cx_connect_fail[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Upstream connection failures for {{ $labels.service }}"
+          description: "Service {{ $labels.service }} is experiencing upstream connection failures"

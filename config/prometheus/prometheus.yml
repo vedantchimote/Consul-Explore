@@ -1,0 +1,36 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'consul-mesh-demo'
+    replica: '0'
+
+scrape_configs:
+  # Consul Server Metrics
+  - job_name: 'consul'
+    static_configs:
+      - targets: ['consul-server:8500']
+
+  # Envoy Sidecar Proxies
+  - job_name: 'envoy-sidecars'
+    static_configs:
+      - targets:
+          - 'inventory-sidecar:9102'
+          - 'product-sidecar:9102'
+          - 'product-v2-sidecar:9102'
+          - 'order-sidecar:9102'
+          - 'api-gateway-sidecar:9102'
+        labels:
+          service: 'envoy-proxy'
+
+  # Application Services
+  - job_name: 'services'
+    static_configs:
+      - targets:
+          - 'inventory-service:8083'
+          - 'product-service:8081'
+          - 'product-service-v2:8081'
+          - 'order-service:8082'
+          - 'api-gateway:8080'
+        labels:
+          service: 'application'
