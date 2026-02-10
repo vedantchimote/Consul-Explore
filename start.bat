@@ -1,0 +1,39 @@
+@echo off
+echo Starting Consul Connect Service Mesh Demo...
+echo ==============================================
+
+docker info >nul 2>&1
+if errorlevel 1 (
+    echo Error: Docker is not running. Please start Docker and try again.
+    exit /b 1
+)
+
+echo Building and starting services...
+docker-compose up --build -d
+
+echo.
+echo Waiting for services to be healthy...
+timeout /t 30 /nobreak >nul
+
+echo.
+echo ==============================================
+echo Services are starting up!
+echo ==============================================
+echo.
+echo Access points:
+echo   - Consul UI:        http://localhost:8500
+echo   - API Gateway:      http://localhost:8080
+echo   - Prometheus:       http://localhost:9090
+echo   - Jaeger UI:        http://localhost:16686
+echo   - Grafana:          http://localhost:3000 (admin/admin)
+echo.
+echo Test the API:
+echo   curl http://localhost:8080/products
+echo   curl http://localhost:8080/products/prod-001
+echo.
+echo View logs:
+echo   docker-compose logs -f [service-name]
+echo.
+echo Stop services:
+echo   docker-compose down
+echo ==============================================
